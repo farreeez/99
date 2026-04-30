@@ -291,8 +291,8 @@ function Logger:_log(level, msg, ...)
   if self.level > level then
     return
   end
-
   local log_statement = {
+    ts = os.date("%Y-%m-%dT%H:%M:%SZ"),
     level = levels.levelToString(level),
     msg = msg,
   }
