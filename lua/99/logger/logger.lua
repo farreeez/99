@@ -17,7 +17,7 @@ local max_requests_in_logger_cache = MAX_REQUEST_DEFAULT
 
 --- @param ... any
 --- @return table<string, any>
---- h
+--- he
 local function to_args(...)
   local count = select("#", ...)
   local out = {}
