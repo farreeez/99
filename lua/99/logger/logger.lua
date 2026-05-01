@@ -1,6 +1,6 @@
 local levels = require("99.logger.level")
 local time = require("99.time")
-local MAX_REQUEST_DEFAULT = 5
+local MAX_REQUEST_DEFAULT = 50
 
 --- @type table<number, _99.Logger.RequestLogs>
 local logger_cache = {}
@@ -195,6 +195,10 @@ end
 function Logger:configure(opts)
   if not opts then
     return
+  end
+
+  if opts.path and not opts.type then
+    opts.type = "file"
   end
 
   if opts.level then

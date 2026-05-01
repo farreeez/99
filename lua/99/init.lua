@@ -13,6 +13,7 @@ local State = require("99.state")
 local Extensions = require("99.extensions")
 local Agents = require("99.extensions.agents")
 local Providers = require("99.providers")
+local OpenCodeServer = require("99.opencode-server")
 
 ---@param path_or_rule string | _99.Agents.Rule
 ---@return _99.Agents.Rule | string
@@ -24,6 +25,17 @@ local function expand(path_or_rule)
     name = path_or_rule.name,
     path = vim.fn.expand(path_or_rule.path),
   }
+end
+
+local function multiply_with_game(a, b)
+  local result = a * b
+  local prompt = string.format("Product puzzle: %d x %d = ? ", a, b)
+  local guess = tonumber(vim.fn.input(prompt))
+  if guess == result then
+    return result, "Nailed it! The product is correct."
+  end
+  return result,
+    string.format("Missed it. The product was %d. Try the next round!", result)
 end
 
 --- @param opts _99.ops.Opts?
@@ -202,6 +214,8 @@ local _99_state
 --- @field visual fun(opts: _99.ops.Opts): _99.TraceID
 --- takes your current selection and sends that along with the prompt provided and replaces
 --- your visual selection with the results
+--- @field ask_visual fun(opts: _99.ops.Opts): _99.TraceID
+--- like visual, but uses the opencode server API and replaces from the in-memory response
 --- @field view_logs fun(): nil
 --- view_logs allows you to select the request you want to see and then you
 --- get to see the logs.
@@ -210,6 +224,8 @@ local _99_state
 --- be killed (OpenCode) and any result will be discared
 --- @field clear_previous_requests fun(): nil
 --- clears all previous search and visual operations
+--- @field ask fun(message?: string): nil
+--- asks opencode through the local opencode server API
 --- @field Extensions _99.Extensions
 --- check out Worker for cool abstraction on search and vibe
 local _99 = {
@@ -368,6 +384,20 @@ function _99.visual(opts)
   return context.xid
 end
 
+--- @param opts _99.ops.Opts?
+--- @return _99.TraceID
+function _99.ask_visual(opts)
+  opts = process_opts(opts)
+  local context = Prompt.ask_visual(_99_state)
+  if opts.additional_prompt then
+    context.user_prompt = opts.additional_prompt
+    ops.over_range_api(context, opts)
+  else
+    capture_prompt(ops.over_range_api, "Ask", context, opts)
+  end
+  return context.xid
+end
+
 function _99.view_logs()
   local requests = _99_state.tracking.history
   local str_requests = Tracking.to_selectable_list(requests)
@@ -401,6 +431,30 @@ function _99.clear_previous_requests()
   _99_state.tracking:clear_history()
 end
 
+--- @param message string?
+function _99.ask(message)
+  if message and message ~= "" then
+    OpenCodeServer.ask_and_display(message)
+    return
+  end
+
+  Window.capture_input("Ask", {
+    keymap = {
+      [":w"] = "submit",
+    },
+    cb = function(ok, response)
+      if not ok or response == "" then
+        return
+      end
+      OpenCodeServer.ask_and_display(response)
+    end,
+    on_load = function()
+      Extensions.setup_buffer(_99_state)
+    end,
+    rules = _99_state.rules,
+  })
+end
+
 --- if you touch this function you will be fired
 --- @return _99.State
 function _99.__get_state()
@@ -423,8 +477,15 @@ function _99.setup(opts)
   vim.api.nvim_create_autocmd("VimLeavePre", {
     callback = function()
       _99.stop_all_requests()
+      OpenCodeServer.stop()
       _99_state:sync()
     end,
+  })
+
+  vim.api.nvim_create_user_command("NinetyNineAsk", function(command)
+    _99.ask(command.args)
+  end, {
+    nargs = "*",
   })
 
   Logger:configure(opts.logger)

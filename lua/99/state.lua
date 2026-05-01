@@ -55,7 +55,8 @@ local function get_tmp_dir(oos)
     or oos.__tmp_dir and oos.__tmp_dir
     or "./tmp"
   if tmp_dir then
-    tmp_dir = vim.fn.expand(tmp_dir)
+    tmp_dir = vim.fn.fnamemodify(vim.fn.expand(tmp_dir), ":p")
+    tmp_dir = tmp_dir:gsub("/$", "")
   end
   return tmp_dir
 end
