@@ -420,30 +420,6 @@ function _99.clear_previous_requests()
   _99_state.tracking:clear_history()
 end
 
---- @param message string?
-function _99.ask(message)
-  if message and message ~= "" then
-    OpenCodeServer.ask_and_display(message)
-    return
-  end
-
-  Window.capture_input("Ask", {
-    keymap = {
-      [":w"] = "submit",
-    },
-    cb = function(ok, response)
-      if not ok or response == "" then
-        return
-      end
-      OpenCodeServer.ask_and_display(response)
-    end,
-    on_load = function()
-      Extensions.setup_buffer(_99_state)
-    end,
-    rules = _99_state.rules,
-  })
-end
-
 --- if you touch this function you will be fired
 --- @return _99.State
 function _99.__get_state()
@@ -469,12 +445,6 @@ function _99.setup(opts)
       OpenCodeServer.stop()
       _99_state:sync()
     end,
-  })
-
-  vim.api.nvim_create_user_command("NinetyNineAsk", function(command)
-    _99.ask(command.args)
-  end, {
-    nargs = "*",
   })
 
   Logger:configure(opts.logger)

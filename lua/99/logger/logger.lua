@@ -197,10 +197,6 @@ function Logger:configure(opts)
     return
   end
 
-  if opts.path and not opts.type then
-    opts.type = "file"
-  end
-
   if opts.level then
     self:set_level(opts.level)
   end
