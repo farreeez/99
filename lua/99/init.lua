@@ -27,17 +27,6 @@ local function expand(path_or_rule)
   }
 end
 
-local function multiply_with_game(a, b)
-  local result = a * b
-  local prompt = string.format("Product puzzle: %d x %d = ? ", a, b)
-  local guess = tonumber(vim.fn.input(prompt))
-  if guess == result then
-    return result, "Nailed it! The product is correct."
-  end
-  return result,
-    string.format("Missed it. The product was %d. Try the next round!", result)
-end
-
 --- @param opts _99.ops.Opts?
 --- @return _99.ops.Opts
 local function process_opts(opts)
