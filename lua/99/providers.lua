@@ -32,9 +32,19 @@ end
 function BaseProvider:_retrieve_response(context)
   local logger = context.logger:set_area(self:_get_provider_name())
   local tmp = context.tmp_file
-  local success, result = pcall(function()
-    return vim.fn.readfile(tmp)
-  end)
+  local success, result
+
+  for _ = 1, 10 do
+    success, result = pcall(function()
+      return vim.fn.readfile(tmp)
+    end)
+
+    if success and result and vim.trim(table.concat(result, "\n")) ~= "" then
+      break
+    end
+
+    vim.wait(100)
+  end
 
   if not success then
     logger:error(

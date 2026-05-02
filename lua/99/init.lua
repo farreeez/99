@@ -13,6 +13,7 @@ local State = require("99.state")
 local Extensions = require("99.extensions")
 local Agents = require("99.extensions.agents")
 local Providers = require("99.providers")
+local OpenCodeServer = require("99.opencode-server")
 
 ---@param path_or_rule string | _99.Agents.Rule
 ---@return _99.Agents.Rule | string
@@ -202,6 +203,8 @@ local _99_state
 --- @field visual fun(opts: _99.ops.Opts): _99.TraceID
 --- takes your current selection and sends that along with the prompt provided and replaces
 --- your visual selection with the results
+--- @field ask_visual fun(opts: _99.ops.Opts): _99.TraceID
+--- like visual, but uses the opencode server API and replaces from the in-memory response
 --- @field view_logs fun(): nil
 --- view_logs allows you to select the request you want to see and then you
 --- get to see the logs.
@@ -210,6 +213,8 @@ local _99_state
 --- be killed (OpenCode) and any result will be discared
 --- @field clear_previous_requests fun(): nil
 --- clears all previous search and visual operations
+--- @field ask fun(message?: string): nil
+--- asks opencode through the local opencode server API
 --- @field Extensions _99.Extensions
 --- check out Worker for cool abstraction on search and vibe
 local _99 = {
@@ -368,6 +373,20 @@ function _99.visual(opts)
   return context.xid
 end
 
+--- @param opts _99.ops.Opts?
+--- @return _99.TraceID
+function _99.ask_visual(opts)
+  opts = process_opts(opts)
+  local context = Prompt.ask_visual(_99_state)
+  if opts.additional_prompt then
+    context.user_prompt = opts.additional_prompt
+    ops.over_range_api(context, opts)
+  else
+    capture_prompt(ops.over_range_api, "Ask", context, opts)
+  end
+  return context.xid
+end
+
 function _99.view_logs()
   local requests = _99_state.tracking.history
   local str_requests = Tracking.to_selectable_list(requests)
@@ -423,6 +442,7 @@ function _99.setup(opts)
   vim.api.nvim_create_autocmd("VimLeavePre", {
     callback = function()
       _99.stop_all_requests()
+      OpenCodeServer.stop()
       _99_state:sync()
     end,
   })

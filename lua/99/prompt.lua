@@ -22,7 +22,7 @@ local filetype_map = {
 
 -- luacheck: ignore
 --- @alias _99.Prompt.Data _99.Prompt.Data.Search | _99.Prompt.Data.Tutorial | _99.Prompt.Data.Visual | _99.Prompt.Data.Vibe
---- @alias _99.Prompt.Operation "visual" | "tutorial" | "search" | "vibe"
+--- @alias _99.Prompt.Operation "visual" | "ask_visual" | "tutorial" | "search" | "vibe"
 --- @alias _99.Prompt.QFixOperation "search" | "vibe"
 --- @alias _99.Prompt.EndingState "failed" | "success" | "cancelled"
 --- @alias _99.Prompt.State "ready" | "requesting" | _99.Prompt.EndingState
@@ -157,8 +157,9 @@ function Prompt.vibe(_99)
 end
 
 --- @param _99 _99.State
+--- @param operation _99.Prompt.Operation
 --- @return _99.Prompt
-function Prompt.visual(_99)
+local function visual_prompt(_99, operation)
   _99:refresh_rules()
 
   set_selection_marks()
@@ -176,16 +177,28 @@ function Prompt.visual(_99)
   --- @type _99.Prompt
   local context = setmetatable({}, Prompt)
   set_defaults(context, _99)
-  context.operation = "visual"
+  context.operation = operation
   context.data = {
     type = "visual",
     buffer = buffer,
     file_type = file_type,
     range = range,
   }
-  context.logger:debug("99 Request", "method", "visual")
+  context.logger:debug("99 Request", "method", operation)
 
   return context
+end
+
+--- @param _99 _99.State
+--- @return _99.Prompt
+function Prompt.visual(_99)
+  return visual_prompt(_99, "visual")
+end
+
+--- @param _99 _99.State
+--- @return _99.Prompt
+function Prompt.ask_visual(_99)
+  return visual_prompt(_99, "ask_visual")
 end
 
 --- @return string

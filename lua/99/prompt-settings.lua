@@ -165,6 +165,19 @@ Previous contents, which may not exist, can be written over without worry
 After writing TEMP_FILE once you should be done.  Be done and end the session.
 ]]
   end,
+  return_only_code = function()
+    return [[
+Return only the replacement code as plain text.
+Never add explanations, markdown fences, or commentary.
+]]
+  end,
+  return_only_code_with_tags = function()
+    return [[
+Return only the replacement code wrapped in <RESULT> and </RESULT> tags.
+Do not include any text outside of the <RESULT> tags.
+Do not add explanations, markdown fences, or commentary.
+]]
+  end,
 }
 
 --- @class _99.Prompts
@@ -183,6 +196,22 @@ local prompt_settings = {
       "<MustObey>\n%s\n%s\n</MustObey>",
       prompts.output_file(),
       prompts.read_tmp()
+    )
+  end,
+
+  --- @return string
+  return_only_code = function()
+    return string.format(
+      "<MustObey>\n%s\n</MustObey>",
+      prompts.return_only_code()
+    )
+  end,
+
+  --- @return string
+  return_only_code_with_tags = function()
+    return string.format(
+      "<MustObey>\n%s\n</MustObey>",
+      prompts.return_only_code_with_tags()
     )
   end,
 

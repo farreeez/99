@@ -121,6 +121,12 @@ through `search` and `work`
 				_99.visual()
 			end)
 
+            -- API-backed visual edit mode. Same selection replacement flow as visual,
+            -- but it uses the opencode server API instead of `opencode run`.
+			vim.keymap.set("v", "<leader>9a", function()
+				_99.ask_visual()
+			end)
+
             --- if you have a request you dont want to make any changes, just cancel it
 			vim.keymap.set("n", "<leader>9x", function()
 				_99.stop_all_requests()
@@ -497,4 +503,3 @@ To get the _last_ run's logs execute `:lua require("99").view_logs()`.
 ### Dont forget
 If there are secrets or other information in the logs you want to be removed make
 sure that you delete the `query` printing. This will likely contain information you may not want to share.
-

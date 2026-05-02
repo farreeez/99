@@ -1,6 +1,6 @@
 local levels = require("99.logger.level")
 local time = require("99.time")
-local MAX_REQUEST_DEFAULT = 5
+local MAX_REQUEST_DEFAULT = 50
 
 --- @type table<number, _99.Logger.RequestLogs>
 local logger_cache = {}

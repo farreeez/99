@@ -35,5 +35,6 @@ return {
   search = require("99.ops.search"),
   tutorial = require("99.ops.tutorial"),
   over_range = require("99.ops.over-range"),
+  over_range_api = require("99.ops.over-range-api"),
   vibe = require("99.ops.vibe"),
 }
