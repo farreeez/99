@@ -53,6 +53,7 @@ function BaseProvider:_retrieve_response(context)
   return true, str
 end
 
+-- function that makes a request by sending the command to the terminal you will have to edit this to use the server method.
 --- @param query string
 --- @param context _99.Prompt
 --- @param observer _99.Providers.Observer

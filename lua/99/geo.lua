@@ -13,6 +13,7 @@ local function project(point_or_row, col)
   return point_or_row.row * project_row + point_or_row.col
 end
 
+--
 --- stores all values as 1 based
 --- @class _99.Point
 --- @field row number

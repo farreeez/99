@@ -7,21 +7,34 @@ local Range = require("99.geo").Range
 local Point = require("99.geo").Point
 local visual_fn = require("99.ops.over-range")
 local Prompt = require("99.prompt")
+local OpenCodeServer = require("99.servers.opencode-server")
 
 --- @param content string[]
 --- @param start_row number
 --- @param start_col number
 --- @param end_row number
 --- @param end_col number
---- @return _99.test.Provider, number, _99.Range
+--- @return table, number, _99.Range
 local function setup(content, start_row, start_col, end_row, end_col)
-  local p = test_utils.TestProvider.new()
   _99.setup({
-    provider = p,
     logger = {
       error_cache_level = Levels.ERROR,
     },
   })
+
+  local server = {}
+  OpenCodeServer.run = function(fn)
+    server.fn = fn
+  end
+  OpenCodeServer.ask = function(prompt)
+    server.prompt = prompt
+    return server.response, server.err
+  end
+  server.resolve = function(response, err)
+    server.response = response
+    server.err = err
+    server.fn()
+  end
 
   local buffer = test_utils.create_file(content, "lua", start_row, start_col)
 
@@ -30,7 +43,7 @@ local function setup(content, start_row, start_col, end_row, end_col)
   local end_point = Point:from_1_based(end_row, end_col)
   local range = Range:new(buffer, start_point, end_point)
 
-  return p, buffer, range
+  return server, buffer, range
 end
 
 --- @param buffer number
@@ -55,7 +68,7 @@ end
 
 describe("visual", function()
   it("should replace visual selection with AI response", function()
-    local p, buffer, range = setup(content, 2, 1, 2, 23)
+    local server, buffer, range = setup(content, 2, 1, 2, 23)
     local state = _99.__get_state()
     local context = Prompt.visual(state)
 
@@ -64,7 +77,7 @@ describe("visual", function()
     eq(1, state.tracking:active_count())
     eq(content, r(buffer))
 
-    p:resolve("success", "    return 'implemented!'")
+    server.resolve("<RESULT>\n    return 'implemented!'\n</RESULT>")
     test_utils.next_frame()
 
     local expected_state = {
@@ -85,7 +98,7 @@ describe("visual", function()
       "    -- even more",
       "end",
     }
-    local p, buffer, range = setup(multi_line_content, 2, 1, 4, 17)
+    local server, buffer, range = setup(multi_line_content, 2, 1, 4, 17)
     local state = _99.__get_state()
     local context = Prompt.visual(state)
 
@@ -94,7 +107,9 @@ describe("visual", function()
     eq(1, state.tracking:active_count())
     eq(multi_line_content, r(buffer))
 
-    p:resolve("success", "    local x = 1\n    local y = 2\n    return x + y")
+    server.resolve(
+      "<RESULT>\n    local x = 1\n    local y = 2\n    return x + y\n</RESULT>"
+    )
     test_utils.next_frame()
 
     local expected_state = {
@@ -109,7 +124,7 @@ describe("visual", function()
   end)
 
   it("should cancel request when stop_all_requests is called", function()
-    local p, buffer, range = setup(content, 2, 1, 2, 23)
+    local server, buffer, range = setup(content, 2, 1, 2, 23)
     local state = _99.__get_state()
     local context = Prompt.visual(state)
 
@@ -117,16 +132,14 @@ describe("visual", function()
 
     eq(content, r(buffer))
 
-    assert.is_false(p.request.prompt:is_cancelled())
-    assert.is_not_nil(p.request)
-    assert.is_not_nil(p.request.prompt)
+    assert.is_false(context:is_cancelled())
 
     _99.stop_all_requests()
     test_utils.next_frame()
 
-    assert.is_true(p.request.prompt:is_cancelled())
+    assert.is_true(context:is_cancelled())
 
-    p:resolve("success", "    return 'should not appear'")
+    server.resolve("<RESULT>\n    return 'should not appear'\n</RESULT>")
     test_utils.next_frame()
 
     -- Buffer should remain unchanged after cancellation
@@ -134,7 +147,7 @@ describe("visual", function()
   end)
 
   it("should handle error cases with graceful failures", function()
-    local p, buffer, range = setup(content, 2, 1, 2, 23)
+    local server, buffer, range = setup(content, 2, 1, 2, 23)
     local state = _99.__get_state()
     local context = Prompt.visual(state)
 
@@ -142,7 +155,7 @@ describe("visual", function()
 
     eq(content, r(buffer))
 
-    p:resolve("failed", "Something went wrong")
+    server.resolve(nil, "Something went wrong")
     test_utils.next_frame()
 
     -- Buffer should remain unchanged on failure
@@ -150,7 +163,7 @@ describe("visual", function()
   end)
 
   it("should handle cancelled status gracefully", function()
-    local p, buffer, range = setup(content, 2, 1, 2, 23)
+    local server, buffer, range = setup(content, 2, 1, 2, 23)
     local state = _99.__get_state()
     local context = require("99.prompt").visual(state)
 
@@ -159,8 +172,8 @@ describe("visual", function()
     eq(content, r(buffer))
 
     -- Manually cancel and resolve as cancelled
-    p.request.prompt:cancel()
-    p:resolve("cancelled", "Request was cancelled")
+    context:cancel()
+    server.resolve("<RESULT>\n    return 'should not appear'\n</RESULT>")
     test_utils.next_frame()
 
     -- Buffer should remain unchanged on cancellation

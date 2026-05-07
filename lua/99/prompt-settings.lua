@@ -201,6 +201,16 @@ local prompt_settings = {
   get_range_text = function(range)
     return string.format("<FunctionText>%s</FunctionText>", range:to_text())
   end,
+
+  --- @return string
+  return_only_code_with_tags = function()
+    return [[
+<MustObey>
+Return only the replacement code wrapped in <RESULT> and </RESULT> tags.
+Do not include explanations, markdown fences, or any text outside the tags.
+</MustObey>
+]]
+  end,
 }
 
 return prompt_settings
