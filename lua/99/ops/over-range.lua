@@ -3,12 +3,27 @@ local Mark = require("99.ops.marks")
 local geo = require("99.geo")
 local make_prompt = require("99.ops.make-prompt")
 local CleanUp = require("99.ops.clean-up")
+local OpenCodeServer = require("99.servers.opencode-server")
 
 local make_clean_up = CleanUp.make_clean_up
 local make_observer = CleanUp.make_observer
 
 local Range = geo.Range
 local Point = geo.Point
+
+local function extract_result(response)
+  local result = response and response:match("<RESULT>(.-)</RESULT>") or nil
+  if result == nil then
+    return nil
+  end
+
+  result = result:gsub("^\n+", ""):gsub("\n+$", "")
+  if result:gsub("%s+", "") == "" then
+    return ""
+  end
+
+  return result
+end
 
 --- @param context _99.Prompt
 --- @param opts? _99.ops.Opts
@@ -38,6 +53,7 @@ local function over_range(context, opts)
     "Implementing",
     top_mark
   )
+
   local bottom_status = RequestStatus.new(250, 1, "Implementing", bottom_mark)
   local clean_up = make_clean_up(function()
     top_status:stop()
@@ -48,12 +64,13 @@ local function over_range(context, opts)
   local prompt, refs = make_prompt(context, system_cmd, opts)
 
   context:add_prompt_content(prompt)
+  --  checks for things like @fileName to replace it with actual file name and other cool stuff like that
   context:add_references(refs)
   context:add_clean_up(clean_up)
 
   top_status:start()
   bottom_status:start()
-  context:start_request(make_observer(context, {
+  local observer = context:_observer(make_observer(context, {
     on_complete = function(status, response)
       if status == "cancelled" then
         logger:debug("request cancelled for visual selection, removing marks")
@@ -73,14 +90,16 @@ local function over_range(context, opts)
           return
         end
 
-        if vim.trim(response) == "" then
-          print("response was empty, visual replacement aborted")
-          logger:debug("response was empty, visual replacement aborted")
+        local result = extract_result(response)
+        if result == nil or result == "" then
+          local message = "response missing <RESULT> block, visual replacement aborted"
+          print(message)
+          logger:debug(message)
           return
         end
 
         local new_range = Range.from_marks(top_mark, bottom_mark)
-        local lines = vim.split(response, "\n")
+        local lines = vim.split(result, "\n")
 
         --- HACK: i am adding a new line here because above range will add a mark to the line above.
         --- that way this appears to be added to "the same line" as the visual selection was
@@ -97,6 +116,45 @@ local function over_range(context, opts)
       end
     end,
   }))
+
+  observer.on_start()
+
+  if not context:_ready_request_files() then
+    observer.on_complete("failed", "failed to prepare visual request files")
+    return
+  end
+
+  context:_read_md_files()
+  context:add_prompt_content(
+    context._99.prompts.get_file_location(context.full_path, range)
+  )
+  context:add_prompt_content(context._99.prompts.get_range_text(range))
+  context:add_prompt_content(context._99.prompts.return_only_code_with_tags())
+
+  local full_prompt = table.concat(context:content(), "\n")
+  context:save_prompt(full_prompt)
+  logger:debug("make_request", "backend", "OpenCodeServer")
+
+  local server_opts = vim.tbl_extend("force", opts, {
+    log_id = context.xid,
+    model = context.model,
+  })
+
+  OpenCodeServer.run(function()
+    local response, err = OpenCodeServer.ask(full_prompt, server_opts)
+    if context:is_cancelled() then
+      observer.on_complete("cancelled", "")
+      return
+    end
+
+    if err then
+      observer.on_complete("failed", err)
+      return
+    end
+
+    logger:debug("retrieve_results", "results", response or "")
+    observer.on_complete("success", response or "")
+  end)
 end
 
 return over_range
