@@ -468,6 +468,11 @@ function M.capture_input(name, opts)
   set_defaul_win_options(win, "99-prompt")
   vim.api.nvim_set_current_win(win.win_id)
 
+  vim.schedule(function()
+    vim.cmd("startinsert")
+  end)
+
+  -- todo: fares. idk how this works but maybe update it later for new commands
   opts.keymap = opts.keymap or {}
   opts.keymap.q = "cancel"
   create_window_legend(win, opts.keymap)
@@ -490,6 +495,7 @@ function M.capture_input(name, opts)
     end,
   })
 
+  -- sets up behaviour for :w
   vim.api.nvim_create_autocmd("BufWriteCmd", {
     group = group,
     buffer = win.buf_id,
@@ -531,6 +537,8 @@ function M.capture_input(name, opts)
     M.clear_active_popups()
     opts.cb(false, "")
   end, { buffer = win.buf_id, nowait = true })
+
+  vim.keymap.set("i", "<CR>", "<Esc><cmd>write<CR>", { buffer = win.buf_id })
 
   if opts.on_load then
     vim.schedule(opts.on_load)
