@@ -191,6 +191,7 @@ local function extract_text(response)
   return table.concat(lines, "\n")
 end
 
+-- TODO edit ask method to accept a nullable session id that then uses that session if the id is not null
 --- @param message string
 --- @param opts table|nil
 --- @return string|nil response
@@ -233,20 +234,6 @@ function Server.ask(message, opts)
   end
 
   return extract_text(response), nil
-end
-
---- @param message string
---- @param opts table|nil
-function Server.ask_and_display(message, opts)
-  run_async(function()
-    local response, err = Server.ask(message, opts)
-    if err then
-      Window.display_error(err)
-      return
-    end
-
-    Window.display_full_screen_message(vim.split(response or "", "\n"))
-  end)
 end
 
 function Server.stop()

@@ -296,10 +296,6 @@ function _99.open_tutorial(context)
   })
 end
 
-function _99.testServer()
-  OpencodeServer.ask_and_display("hello how is it going?")
-end
-
 function _99.open()
   local requests = _99_state.tracking:successful()
   local str_requests = Tracking.to_selectable_list(requests)
@@ -434,10 +430,6 @@ function _99.setup(opts)
       _99_state:sync()
     end,
   })
-
-  vim.keymap.set("n", "<leader>9t", function()
-    _99.testServer()
-  end)
 
   Logger:configure(opts.logger)
 
